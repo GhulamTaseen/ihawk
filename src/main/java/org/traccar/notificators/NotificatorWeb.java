@@ -20,6 +20,7 @@ import org.traccar.model.Event;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.NotificationFormatter;
+import org.traccar.notification.NotificationMessage;
 import org.traccar.session.ConnectionManager;
 
 import javax.inject.Inject;
@@ -39,8 +40,7 @@ public final class NotificatorWeb implements Notificator {
     }
 
     @Override
-    public void send(User user, Event event, Position position) {
-
+    public NotificationMessage send(User user, Event event, Position position) {
         Event copy = new Event();
         copy.setId(event.getId());
         copy.setDeviceId(event.getDeviceId());
@@ -55,6 +55,7 @@ public final class NotificatorWeb implements Notificator {
         copy.set("message", message.getBody());
 
         connectionManager.updateEvent(true, user.getId(), copy);
+        return message;
     }
 
 }

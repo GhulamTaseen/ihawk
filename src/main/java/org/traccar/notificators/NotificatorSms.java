@@ -22,6 +22,7 @@ import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.MessageException;
 import org.traccar.notification.NotificationFormatter;
+import org.traccar.notification.NotificationMessage;
 import org.traccar.sms.SmsManager;
 
 import javax.inject.Inject;
@@ -43,12 +44,14 @@ public class NotificatorSms implements Notificator {
     }
 
     @Override
-    public void send(User user, Event event, Position position) throws MessageException, InterruptedException {
+    public NotificationMessage send(User user, Event event, Position position) throws MessageException, InterruptedException {
         if (user.getPhone() != null) {
             var shortMessage = notificationFormatter.formatMessage(user, event, position, "short");
             statisticsManager.registerSms();
             smsManager.sendMessage(user.getPhone(), shortMessage.getBody(), false);
+            return shortMessage;
         }
+        return null;
     }
 
 }

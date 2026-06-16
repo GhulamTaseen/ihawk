@@ -16,6 +16,9 @@
 package org.traccar.storage;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.traccar.api.resource.POIResource;
 import org.traccar.config.Config;
 import org.traccar.model.BaseModel;
 import org.traccar.model.Device;
@@ -29,6 +32,7 @@ import org.traccar.storage.query.Request;
 
 import javax.inject.Inject;
 import javax.sql.DataSource;
+import java.io.Console;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -68,6 +72,7 @@ public class DatabaseStorage extends Storage {
         query.append(" FROM ").append(getStorageName(clazz));
         query.append(formatCondition(request.getCondition()));
         query.append(formatOrder(request.getOrder()));
+
         try {
             QueryBuilder builder = QueryBuilder.create(config, dataSource, objectMapper, query.toString());
             for (Map.Entry<String, Object> variable : getConditionVariables(request.getCondition()).entrySet()) {

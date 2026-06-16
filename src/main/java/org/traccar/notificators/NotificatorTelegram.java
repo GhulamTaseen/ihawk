@@ -23,6 +23,7 @@ import org.traccar.model.Event;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.NotificationFormatter;
+import org.traccar.notification.NotificationMessage;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -85,7 +86,7 @@ public class NotificatorTelegram implements Notificator {
     }
 
     @Override
-    public void send(User user, Event event, Position position) {
+    public NotificationMessage send(User user, Event event, Position position) {
         var shortMessage = notificationFormatter.formatMessage(user, event, position, "short");
 
         TextMessage message = new TextMessage();
@@ -98,7 +99,10 @@ public class NotificatorTelegram implements Notificator {
         if (sendLocation && position != null) {
             client.target(urlSendLocation).request().post(
                     Entity.json(createLocationMessage(message.chatId, position))).close();
+            return shortMessage;
         }
+
+        return null;
     }
 
 }

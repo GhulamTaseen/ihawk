@@ -35,6 +35,7 @@ import org.traccar.config.Config;
 import org.traccar.config.Keys;
 import org.traccar.database.LdapProvider;
 import org.traccar.database.StatisticsManager;
+import org.traccar.geocoder.*;
 import org.traccar.forward.EventForwarder;
 import org.traccar.forward.EventForwarderJson;
 import org.traccar.forward.EventForwarderKafka;
@@ -78,6 +79,8 @@ import org.traccar.session.cache.CacheManager;
 import org.traccar.sms.HttpSmsClient;
 import org.traccar.sms.SmsManager;
 import org.traccar.sms.SnsSmsClient;
+import org.traccar.whatsapp.WhatsappManager;
+import org.traccar.whatsapp.HttpWhatsappClient;
 import org.traccar.speedlimit.OverpassSpeedLimitProvider;
 import org.traccar.speedlimit.SpeedLimitProvider;
 import org.traccar.storage.DatabaseStorage;
@@ -140,6 +143,15 @@ public class MainModule extends AbstractModule {
 
     @Singleton
     @Provides
+    public static WhatsappManager provideWhatsappManager(Config config, Client client) {
+        if (config.hasKey(Keys.WA_HTTP_URL)) {
+            return new HttpWhatsappClient(config, client);
+        }
+        return null;
+    }
+
+    @Singleton
+    @Provides
     public static MailManager provideMailManager(Config config, StatisticsManager statisticsManager) {
         if (config.getBoolean(Keys.MAIL_DEBUG)) {
             return new LogMailManager();
@@ -167,7 +179,7 @@ public class MainModule extends AbstractModule {
 
     @Singleton
     @Provides
-    public static Geocoder provideGeocoder(Config config, Client client, StatisticsManager statisticsManager) {
+    public static Geocoder provideGeocoder(Config config, Client client, StatisticsManager statisticsManager, Storage storage) {
         if (config.getBoolean(Keys.GEOCODER_ENABLE)) {
             String type = config.getString(Keys.GEOCODER_TYPE, "google");
             String url = config.getString(Keys.GEOCODER_URL);
@@ -227,6 +239,9 @@ public class MainModule extends AbstractModule {
                     break;
                 case "geoapify":
                     geocoder = new GeoapifyGeocoder(client, key, language, cacheSize, addressFormat);
+                    break;
+                case "local":
+                    geocoder = new LocalGeocoder(cacheSize, storage);
                     break;
                 default:
                     geocoder = new GoogleGeocoder(client, key, language, cacheSize, addressFormat);

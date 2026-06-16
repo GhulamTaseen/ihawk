@@ -93,8 +93,15 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
     public Response testMessage(@PathParam("notificator") String notificator)
             throws MessageException, InterruptedException, StorageException {
         User user = permissionsService.getUser(getUserId());
-        notificatorManager.getNotificator(notificator).send(user, new Event("test", 0), null);
-        return Response.noContent().build();
+        if(notificator.equals("whatsapp")) {
+            LOGGER.info("Testing " + notificatorManager.getNotificator(notificator));
+            notificatorManager.getNotificator(notificator).send(user, new Event("test", 0), null);
+            return Response.noContent().build();
+        }
+        else {
+            notificatorManager.getNotificator(notificator).send(user, new Event("test", 0), null);
+            return Response.noContent().build();
+        }
     }
 
 }

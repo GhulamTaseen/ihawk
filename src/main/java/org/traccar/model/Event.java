@@ -66,6 +66,7 @@ public class Event extends Message {
     public static final String TYPE_TEXT_MESSAGE = "textMessage";
     public static final String TYPE_DRIVER_CHANGED = "driverChanged";
     public static final String TYPE_MEDIA = "media";
+    public static final String TYPE_UPDATE_MESSAGE = "updateMessage";
 
     private Date eventTime;
 

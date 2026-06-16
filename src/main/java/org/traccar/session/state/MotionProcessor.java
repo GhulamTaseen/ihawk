@@ -31,40 +31,41 @@ public final class MotionProcessor {
 
         boolean oldState = state.getMotionState();
         if (oldState == newState) {
-            if (state.getMotionTime() != null) {
-                long oldTime = state.getMotionTime().getTime();
-                long newTime = position.getFixTime().getTime();
-
-                double distance = position.getDouble(Position.KEY_TOTAL_DISTANCE) - state.getMotionDistance();
-                Boolean ignition = null;
-                if (tripsConfig.getUseIgnition() && position.hasAttribute(Position.KEY_IGNITION)) {
-                    ignition = position.getBoolean(Position.KEY_IGNITION);
-                }
-
-                boolean generateEvent = false;
-                if (newState) {
-                    if (newTime - oldTime >= tripsConfig.getMinimalTripDuration()
-                            || distance >= tripsConfig.getMinimalTripDistance()) {
-                        generateEvent = true;
-                    }
-                } else {
-                    if (newTime - oldTime >= tripsConfig.getMinimalParkingDuration()
-                            || ignition != null && !ignition) {
-                        generateEvent = true;
-                    }
-                }
-
-                if (generateEvent) {
-
-                    String eventType = newState ? Event.TYPE_DEVICE_MOVING : Event.TYPE_DEVICE_STOPPED;
-                    Event event = new Event(eventType, position);
-
-                    state.setMotionTime(null);
-                    state.setMotionDistance(0);
-                    state.setEvent(event);
-
-                }
-            }
+//            if (state.getMotionTime() != null) {
+//                long oldTime = state.getMotionTime().getTime();
+//                long newTime = position.getFixTime().getTime();
+//
+//                double distance = position.getDouble(Position.KEY_TOTAL_DISTANCE) - state.getMotionDistance();
+//                Boolean ignition = null;
+//                if (tripsConfig.getUseIgnition() && position.hasAttribute(Position.KEY_IGNITION)) {
+//                    ignition = position.getBoolean(Position.KEY_IGNITION);
+//                }
+//
+//                boolean generateEvent = false;
+//                if (newState) {
+//                    if (newTime - oldTime >= tripsConfig.getMinimalTripDuration()
+//                            || distance >= tripsConfig.getMinimalTripDistance()) {
+//                        generateEvent = true;
+//                    }
+//                } else {
+//                    if (newTime - oldTime >= tripsConfig.getMinimalParkingDuration()
+//                            || ignition != null && !ignition) {
+//                        generateEvent = true;
+//                    }
+//                }
+//
+//                if (generateEvent) {
+//
+//                    String eventType = newState ? Event.TYPE_DEVICE_MOVING : Event.TYPE_DEVICE_STOPPED;
+//                    Event event = new Event(eventType, position);
+//
+//                    state.setMotionTime(null);
+//                    state.setMotionDistance(0);
+//
+//                    state.setEvent(event);
+//
+//                }
+//            }
         } else {
             state.setMotionState(newState);
             state.setMotionTime(position.getFixTime());

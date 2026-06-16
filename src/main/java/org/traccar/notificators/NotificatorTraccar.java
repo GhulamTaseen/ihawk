@@ -22,6 +22,7 @@ import org.traccar.model.Event;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.NotificationFormatter;
+import org.traccar.notification.NotificationMessage;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -62,7 +63,7 @@ public class NotificatorTraccar implements Notificator {
     }
 
     @Override
-    public void send(User user, Event event, Position position) {
+    public NotificationMessage send(User user, Event event, Position position) {
         if (user.hasAttribute("notificationTokens")) {
 
             var shortMessage = notificationFormatter.formatMessage(user, event, position, "short");
@@ -77,7 +78,10 @@ public class NotificatorTraccar implements Notificator {
             message.notification = notification;
 
             client.target(url).request().header("Authorization", "key=" + key).post(Entity.json(message)).close();
+
+            return shortMessage;
         }
+        return null;
     }
 
 }

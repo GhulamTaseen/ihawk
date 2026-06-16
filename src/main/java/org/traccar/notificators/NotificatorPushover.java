@@ -22,6 +22,7 @@ import org.traccar.model.Event;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.NotificationFormatter;
+import org.traccar.notification.NotificationMessage;
 
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -61,7 +62,7 @@ public class NotificatorPushover implements Notificator {
     }
 
     @Override
-    public void send(User user, Event event, Position position) {
+    public NotificationMessage send(User user, Event event, Position position) {
         var shortMessage = notificationFormatter.formatMessage(user, event, position, "short");
 
         Message message = new Message();
@@ -80,6 +81,7 @@ public class NotificatorPushover implements Notificator {
         message.message = shortMessage.getBody();
 
         client.target(url).request().post(Entity.json(message)).close();
+        return shortMessage;
     }
 
 }

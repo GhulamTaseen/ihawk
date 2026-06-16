@@ -25,9 +25,13 @@ public class Order {
         this(column, false, 0);
     }
 
+    public Order(String column, boolean descending) {
+        this(column, descending, 0);
+    }
+
     public Order(String column, boolean descending, int limit) {
         this.column = column;
-        this.descending = false;
+        this.descending = descending;
         this.limit = limit;
     }
 

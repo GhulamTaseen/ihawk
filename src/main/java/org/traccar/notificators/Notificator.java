@@ -20,9 +20,9 @@ import org.traccar.model.Event;
 import org.traccar.model.Position;
 import org.traccar.model.User;
 import org.traccar.notification.MessageException;
+import org.traccar.notification.NotificationMessage;
 
 public interface Notificator {
-
-    void send(User user, Event event, Position position) throws MessageException, InterruptedException;
+    NotificationMessage send(User user, Event event, Position position) throws MessageException, InterruptedException;
 
 }

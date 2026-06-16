@@ -31,20 +31,23 @@ import org.traccar.model.Maintenance;
 import org.traccar.model.Notification;
 import org.traccar.model.Position;
 import org.traccar.notification.MessageException;
+import org.traccar.notification.NotificationMessage;
 import org.traccar.notification.NotificatorManager;
 import org.traccar.session.cache.CacheManager;
 import org.traccar.storage.Storage;
 import org.traccar.storage.StorageException;
 import org.traccar.storage.query.Columns;
+import org.traccar.storage.query.Condition;
 import org.traccar.storage.query.Request;
 
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
-import java.util.Arrays;
-import java.util.Map;
+import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
+
 
 @Singleton
 public class NotificationManager {
@@ -56,8 +59,9 @@ public class NotificationManager {
     private final EventForwarder eventForwarder;
     private final NotificatorManager notificatorManager;
     private final Geocoder geocoder;
-
     private final boolean geocodeOnRequest;
+    public static final String ATTRIBUTE_DEVICE_UPDATE_MESSAGE_PERIOD = "updateMessageInterval";
+    private Map<Long, Timer> timers;
 
     @Inject
     public NotificationManager(
@@ -69,9 +73,10 @@ public class NotificationManager {
         this.notificatorManager = notificatorManager;
         this.geocoder = geocoder;
         geocodeOnRequest = config.getBoolean(Keys.GEOCODER_ON_REQUEST);
+        this.timers = new HashMap<>();
     }
 
-    private void updateEvent(Event event, Position position) {
+    private void updateEvent(Event event, Position position) throws StorageException {
         try {
             event.setId(storage.addObject(event, new Request(new Columns.Exclude("id"))));
         } catch (StorageException error) {
@@ -100,21 +105,41 @@ public class NotificationManager {
 
         if (!notifications.isEmpty()) {
             if (position != null && position.getAddress() == null && geocodeOnRequest && geocoder != null) {
-                position.setAddress(geocoder.getAddress(position.getLatitude(), position.getLongitude(), null));
+                String address = geocoder.getAddress(position.getLatitude(), position.getLongitude(), null);
+                position.setAddress(address);
             }
 
             notifications.forEach(notification -> {
                 cacheManager.getNotificationUsers(notification.getId(), event.getDeviceId()).forEach(user -> {
+                    String sentTo = event.getString("sentTo");
+                    event.set("sentTo", sentTo == null ? user.getName() : sentTo + "," + user.getName());
                     for (String notificator : notification.getNotificatorsTypes()) {
                         try {
-                            notificatorManager.getNotificator(notificator).send(user, event, position);
+                            NotificationMessage message = notificatorManager.getNotificator(notificator).send(user, event, position);
+                            if(message != null) {
+                                String sentBy = event.getString("sentBy");
+                                event.set("sentBy", sentBy == null ? notificator : sentBy + "," + notificator);
+                            }
                         } catch (MessageException | InterruptedException exception) {
                             LOGGER.warn("Notification failed", exception);
                         }
                     }
                 });
             });
+
+            if(position != null) {
+                event.set("address", position.getAddress());
+            }
+
+            try {
+                storage.updateObject(event, new Request(new Columns.Include("attributes"), new Condition.Equals("id", event.getId())));
+            } catch (StorageException error) {
+                LOGGER.warn("SentNotification save error", error);
+            }
         }
+
+        scheduleUpdateMessage(event);
+        updateEngineStatus(event);
 
         forwardEvent(event, position);
     }
@@ -150,6 +175,84 @@ public class NotificationManager {
                 throw new RuntimeException(e);
             } finally {
                 cacheManager.removeDevice(event.getDeviceId());
+            }
+        }
+    }
+
+    private void scheduleUpdateMessage(Event event) {
+        Device device = cacheManager.getObject(Device.class, event.getDeviceId());
+        String updateMessagePeriodText = device.getString(ATTRIBUTE_DEVICE_UPDATE_MESSAGE_PERIOD);
+        if(updateMessagePeriodText == null || updateMessagePeriodText.isEmpty()) {
+            return;
+        }
+        updateTimer(Long.parseLong(updateMessagePeriodText), event);
+    }
+
+    private void updateTimer(long updateMessagePeriod, Event event) {
+        if (timers.containsKey(event.getDeviceId())) {
+            Timer timer = timers.get(event.getDeviceId());
+            timer.cancel();
+            timer.purge();
+            timers.remove(event.getDeviceId());
+        }
+
+        Timer timer = new Timer();
+        Date updateMessageEventTime = new Date(event.getEventTime().getTime() + TimeUnit.MINUTES.toMillis(updateMessagePeriod));
+        timer.schedule(new UpdateMessageTask(event.getDeviceId()), updateMessageEventTime);
+        timers.put(event.getDeviceId(), timer);
+    }
+
+    private class UpdateMessageTask extends TimerTask {
+        private long deviceId;
+
+        public UpdateMessageTask(long deviceId) {
+            this.deviceId = deviceId;
+        }
+
+        @Override
+        public void run() {
+            timers.remove(deviceId);
+            try {
+                cacheManager.addDevice(deviceId);
+                Device device = cacheManager.getObject(Device.class, deviceId);
+                Date lastUpdate = device.getLastUpdate();
+                long twoHoursBefore = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(2);
+                if (lastUpdate != null && lastUpdate.getTime() > twoHoursBefore) {
+
+                    Position position = storage.getObject(Position.class, new Request(
+                            new Columns.All(), new Condition.Equals("id", device.getPositionId())));
+                    Event event = new Event(Event.TYPE_UPDATE_MESSAGE, deviceId);
+                    event.setPositionId(position.getId());
+                    updateEvent(event, position);
+                }
+            } catch (StorageException e) {
+                throw new RuntimeException(e);
+            } finally {
+                cacheManager.removeDevice(deviceId);
+            }
+        }
+    }
+
+    private void updateEngineStatus(Event event) {
+        if (event.getType().equals(Event.TYPE_COMMAND_RESULT)) {
+            Device device = cacheManager.getObject(Device.class, event.getDeviceId());
+            switch (event.getString(Position.KEY_RESULT)) {
+                case "stop oil ok":
+                case "Cut off the fuel supply: Success!":
+                case "DYD=Success!":
+                    device.set("engineStatus", false);
+                    break;
+                case "supply oil ok":
+                case "Restore fuel supply:Success!":
+                case "HFYD=Success!":
+                    device.set("engineStatus", true);
+                    break;
+            }
+            device.set("engineStatusChangeTime", event.getEventTime().toString());
+            try {
+                storage.updateObject(device, new Request(new Columns.Include("attributes"), new Condition.Equals("id", device.getId())));
+            } catch (StorageException error) {
+                LOGGER.warn("Engine status update error", error);
             }
         }
     }

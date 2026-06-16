@@ -63,6 +63,8 @@ public class StatisticsManager {
     private int messagesStored;
     private int mailSent;
     private int smsSent;
+
+    private int waSent;
     private int geocoderRequests;
     private int geolocationRequests;
 
@@ -105,6 +107,7 @@ public class StatisticsManager {
                 messagesStored = 0;
                 mailSent = 0;
                 smsSent = 0;
+                waSent = 0;
                 geocoderRequests = 0;
                 geolocationRequests = 0;
             }
@@ -173,6 +176,11 @@ public class StatisticsManager {
     public synchronized void registerSms() {
         checkSplit();
         smsSent += 1;
+    }
+
+    public synchronized void registerWhatsapp() {
+        checkSplit();
+        waSent += 1;
     }
 
     public synchronized void registerGeocoderRequest() {

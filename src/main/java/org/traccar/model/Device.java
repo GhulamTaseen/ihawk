@@ -165,12 +165,10 @@ public class Device extends GroupedModel implements Disableable {
     private boolean motionState;
 
     @QueryIgnore
-    @JsonIgnore
     public boolean getMotionState() {
         return motionState;
     }
 
-    @JsonIgnore
     public void setMotionState(boolean motionState) {
         this.motionState = motionState;
     }
@@ -178,12 +176,10 @@ public class Device extends GroupedModel implements Disableable {
     private Date motionTime;
 
     @QueryIgnore
-    @JsonIgnore
     public Date getMotionTime() {
         return motionTime;
     }
 
-    @JsonIgnore
     public void setMotionTime(Date motionTime) {
         this.motionTime = motionTime;
     }
